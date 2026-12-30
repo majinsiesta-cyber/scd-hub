@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCD Hub — Base de données pour les débats d'intelligence</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#09090b',
+                        surface: '#121215',
+                        surfaceHover: '#18181b',
+                        borderSubtle: '#27272a',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom scrollbar for dark mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+
+        /* Glassmorphism utility */
+        .glass {
+            background: rgba(24, 24, 27, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        /* Translucent side panels for the 3-column character modal */
+        .modal-panel {
+            background: rgba(10, 12, 18, 0.75);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Smooth modal animation */
+        #character-modal {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #character-modal.is-open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #character-modal .modal-panel {
+            transform: scale(0.95) translateY(12px);
+            opacity: 0;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #character-modal.is-open .modal-panel {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        .modal-card-translucent {
+            background: rgba(10, 12, 18, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="bg-obsidian text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-purple-500/30 selection:text-purple-200">
+
+    <!-- Background subtle radial glow -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+        <div class="absolute -top-40 -left-40 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+        <div class="absolute top-20 right-0 w-[30rem] h-[30rem] bg-purple-600/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Navigation Header -->
+    <header class="sticky top-0 z-40 glass border-b border-borderSubtle">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 grid grid-cols-3 items-center gap-4">
+            <!-- Brand -->
+            <div class="flex items-center gap-3 cursor-pointer justify-self-start" onclick="switchTab('characters')">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-amber-500 to-purple-500 p-[1.5px] shadow-lg shadow-purple-500/10">
+                    <div class="w-full h-full bg-obsidian rounded-[10px] flex items-center justify-center">
+                        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                        </svg>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white leading-none">SCD Hub</h1>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block mt-0.5">Smart Character Debates • Intelligence Scaling</p>
+                </div>
+            </div>
+
+            <!-- Main Tabs (Centered) -->
+            <nav class="flex items-center justify-self-center bg-zinc-900/90 p-1 rounded-xl border border-borderSubtle" aria-label="Navigation principale">
+                <button id="tab-btn-characters" onclick="switchTab('characters')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-zinc-800 text-white shadow-sm whitespace-nowrap">
+                    Personnages
+                </button>
+                <button id="tab-btn-guide" onclick="switchTab('guide')" class="px-3.5 sm:px-5 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-zinc-400 hover:text-zinc-200 whitespace-nowrap">
+                    Comment scale en SCD
+                </button>
+            </nav>
+
+            <!-- Empty spacer to keep tabs perfectly centered -->
+            <div class="justify-self-end"></div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: CHARACTERS DATABASE                 -->
+        <!-- ========================================== -->
+        <section id="tab-characters" class="space-y-6">
+            <!-- Search Bar -->
+            <div class="max-w-2xl mx-auto">
+                <div class="relative">
+                    <svg class="w-5 h-5 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input
+                        id="search-input"
+                        type="text"
+                        oninput="renderCharacters()"
+                        placeholder="Rechercher un personnage, une œuvre ou une catégorie..."
+                        class="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-zinc-900/90 border border-borderSubtle text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500/40 focus:border-purple-500/50 transition-all text-sm sm:text-base shadow-lg"
+                    />
+                </div>
+                <p id="results-count" class="text-xs text-zinc-500 text-center mt-3"></p>
+            </div>
+
+            <!-- Characters Grid -->
+            <div id="characters-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden text-center py-16 glass border border-borderSubtle rounded-2xl">
+                <p class="text-zinc-300 font-medium">Aucun personnage trouvé</p>
+                <p class="text-zinc-500 text-sm mt-1">Essayez un autre nom, œuvre ou catégorie.</p>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: COMMENT SCALE EN SCD (GUIDE)        -->
+        <!-- ========================================== -->
+        <section id="tab-guide" class="hidden space-y-8">
+            <div class="glass border border-borderSubtle rounded-2xl p-6 sm:p-8 space-y-4">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Guide de Scaling de DAX PMFT <span class="text-purple-400">(Traduction Française)</span></h2>
+                <p class="text-sm text-zinc-400 leading-relaxed">
+                    Conçu pour faciliter le scaling et la répartition des catégories lors des débats et montages vidéo (editing) d'Outsmarting.
+                </p>
+            </div>
+
+            <!-- I. Catégories et Sous-catégories -->
+            <div class="glass border border-borderSubtle rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 class="text-xl font-bold text-white border-b border-borderSubtle pb-3">I. Catégories et Sous-catégories</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-zinc-300">
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">FSIQ <span class="text-xs font-normal text-zinc-400">(1.0x)</span></h4>
+                        <p class="mt-1 text-zinc-400">WMI (mémoire de travail), PSI (vitesse de traitement), VCI (compréhension verbale), FRI (raisonnement fluide), VSI (visuo-spatial).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Emotional Intelligence [EQ] <span class="text-xs font-normal text-zinc-400">(1.3x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Emotional Perception, Emotional Understanding, Emotional Facilitation, Emotional Management.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Social Intelligence [SQ] <span class="text-xs font-normal text-zinc-400">(1.1x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Social Cognition, Social Integration.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Adversity Capacity [AQ] <span class="text-xs font-normal text-zinc-400">(1.1x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Control, Ownership, Reach, Endurance.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Thinking <span class="text-xs font-normal text-zinc-400">(1.6x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Critical, Abstract, Applicative, Systematic, Associative, Convergent, Divergent, Lateral, Holistic, Counterfactual.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Reasoning <span class="text-xs font-normal text-zinc-400">(1.4x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Deductive, Inductive, Abductive.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Foresight <span class="text-xs font-normal text-zinc-400">(1.5x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Anticipation, Prediction, Preclusion, Obviation.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Manipulation <span class="text-xs font-normal text-zinc-400">(1.3x)</span> &amp; Deception <span class="text-xs font-normal text-zinc-400">(1.4x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Direct, Indirect, Logical, Emotional, Methods • Misdirection, Fabrication, Sophistry, Acting, Concealment.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Strategy <span class="text-xs font-normal text-zinc-400">(1.5x)</span> &amp; Planning <span class="text-xs font-normal text-zinc-400">(1.5x)</span></h4>
+                        <p class="mt-1 text-zinc-400">Logistics, Building, Fortitude, Flexibility, Forecasting, Balancing • Structure, Intricacies, Coverage, Acclimation, Versatility, Applicability.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle">
+                        <h4 class="font-bold text-white">Adaptability <span class="text-xs font-normal text-zinc-400">(1.4x)</span> &amp; Autres</h4>
+                        <p class="mt-1 text-zinc-400">Input, Output • Observation, Perception, Analysis, Insight, Mental Warfare, Unpredictability, Psychology, Leadership, Subversion, Tactics, Composition, Counteraction, Architecture, Prevention, Judgment, Resistances.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- II. Composition Moderne & III. Composition Classique -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass border border-borderSubtle rounded-2xl p-6 space-y-3 text-sm text-zinc-300">
+                    <h3 class="text-lg font-bold text-white">II. Composition Moderne</h3>
+                    <p class="text-zinc-400">Permet de calibrer le nombre de catégories selon le rythme musical (8, 16, 24 ou 32 lignes).</p>
+                    <p><span class="text-white font-semibold">Format 8 lignes :</span> General Intelligence, EI, Foresight, Reasoning, Strategy, Planning, Manipulation, Deception.</p>
+                    <p><span class="text-white font-semibold">Échelle complète (32 lignes) :</span> 29 catégories + (+1) Matchup + (+2) Feat Framework &amp; Scenario Proficiency.</p>
+                </div>
+                <div class="glass border border-borderSubtle rounded-2xl p-6 space-y-3 text-sm text-zinc-300">
+                    <h3 class="text-lg font-bold text-white">III. Composition Classique</h3>
+                    <p class="text-zinc-400">Utilise uniquement des sous-catégories traitées sur un pied d'égalité, en format <strong>Low Detail</strong> (faible détail) ou <strong>High Detail</strong> (haut détail).</p>
+                </div>
+            </div>
+
+            <!-- IV. Difficultés des résultats -->
+            <div class="glass border border-borderSubtle rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 class="text-xl font-bold text-white border-b border-borderSubtle pb-3">IV. Difficultés des résultats (Outcome Difficulties)</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">No Diff :</strong> Victoire totale sans aucune résistance possible.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Very Low Diff :</strong> Presque aucun défi, écart immense.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Low Diff :</strong> Pas besoin de l'effort maximal pour gagner.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Mid Diff :</strong> Une performance moyenne suffit à l'emporter.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">High Diff :</strong> Nécessite le plein potentiel pour garantir la victoire.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Very High Diff :</strong> Effort total requis contre un adversaire très proche.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Extreme Diff :</strong> Victoire très serrée, dépend fortement du contexte.</div>
+                    <div class="p-3.5 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Could Go Either Way :</strong> Affrontement 50/50.</div>
+                </div>
+            </div>
+
+            <!-- V. Types d'intelligence -->
+            <div class="glass border border-borderSubtle rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 class="text-xl font-bold text-white border-b border-borderSubtle pb-3">V. Types d'intelligence</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                    <div class="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+                        <h4 class="font-bold text-emerald-400">Realistic</h4>
+                        <p class="mt-1.5 text-zinc-300">Feats logiquement expliqués et théoriquement réalisables par un être humain exceptionnel. Causalité claire et compréhensible.</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20">
+                        <h4 class="font-bold text-amber-400">Semi-Realistic</h4>
+                        <p class="mt-1.5 text-zinc-300">Logique globale cohérente, mais certains feats dépassent légèrement les limites humaines (mémoire quasi parfaite, calcul extrême, influence exagérée).</p>
+                    </div>
+                    <div class="p-4 rounded-xl bg-purple-500/5 border border-purple-500/20">
+                        <h4 class="font-bold text-purple-400">Unrealistic</h4>
+                        <p class="mt-1.5 text-zinc-300">Intelligence défiant la logique humaine, capacités surhumaines, narration « statement-heavy » ou prédictions impossibles à justifier de manière réaliste.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VI. Prise en compte des versions -->
+            <div class="glass border border-borderSubtle rounded-2xl p-6 sm:p-8 space-y-4">
+                <h3 class="text-xl font-bold text-white border-b border-borderSubtle pb-3">VI. Prise en compte des versions de personnages</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm text-zinc-300">
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Canon :</strong> Uniquement les événements officiels de l'œuvre originale (manga, LN, roman, jeu principal).</div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Composite :</strong> Cumule toutes les versions existantes du personnage (canon, anime, films, romans dérivés, jeux, crossovers).</div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Soft Composite :</strong> Combine le canon principal avec quelques ajouts officiels cohérents (ex: anime + manga).</div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Non-Canon / Semi-Canon :</strong> Versions issues de spin-offs, fillers ou adaptations non validées comme canon principal.</div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">Version Spécifique :</strong> Uniquement une période ou une adaptation précise du personnage (ex: Death Note Manga vs Film).</div>
+                    <div class="p-4 rounded-xl bg-zinc-900/60 border border-borderSubtle"><strong class="text-white">EOS / Peak / Prime :</strong> Le personnage à la fin de la série (End of Series) ou à son niveau intellectuel maximal.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- MODAL: CHARACTER DETAILS (3 COLUMNS)       -->
+        <!-- ========================================== -->
+    <!-- MODAL: CHARACTER DETAILS (3 COLUMNS)       -->
+    <!-- ========================================== -->
+    <div id="character-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="handleModalBackdropClick(event, 'character-modal')">
+        <div class="modal-panel relative w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-2xl border border-borderSubtle bg-zinc-950/90 shadow-2xl p-4 sm:p-6">
+            <!-- Close Button (Top Right) -->
+            <button onclick="closeModal('character-modal')" class="absolute top-4 right-4 z-20 p-2 rounded-xl bg-zinc-900/80 border border-borderSubtle text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors" aria-label="Fermer">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+
+            <!-- 3-Column Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-stretch">
+                <!-- Left Column: Info Panel -->
+                <div class="modal-card-translucent border border-borderSubtle rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+                    <div class="space-y-4">
+                        <div>
+                            <h3 id="modal-name" class="text-2xl sm:text-3xl font-extrabold text-white leading-tight"></h3>
+                            <p id="modal-verse" class="text-sm text-zinc-400 mt-1"></p>
+                        </div>
+
+                        <!-- Qualification Explanation (NO duplicate badge above name) -->
+                        <div id="modal-qual-box" class="p-4 rounded-xl border text-sm leading-relaxed"></div>
+
+                        <!-- Best Categories -->
+                        <div>
+                            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">Meilleures catégories</h4>
+                            <div id="modal-categories" class="flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center Column: Large Clear Portrait -->
+                <div class="rounded-2xl overflow-hidden border border-borderSubtle bg-zinc-900 min-h-[320px] lg:min-h-[460px] flex items-center justify-center">
+                    <img id="modal-image" src="" alt="" class="w-full h-full object-cover object-top" />
+                </div>
+
+                <!-- Right Column: Feats Panel -->
+                <div class="modal-card-translucent border border-borderSubtle rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+                    <div>
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">Feats principaux</h4>
+                        <ul id="modal-feats" class="space-y-2.5 text-sm text-zinc-300"></ul>
+                    </div>
+
+                    <div class="pt-4 border-t border-borderSubtle flex items-center justify-end">
+                        <button onclick="closeModal('character-modal')" class="px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-medium transition-colors">
+                            Fermer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TOAST NOTIFICATION                         -->
+    <!-- ========================================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-zinc-800 border border-zinc-700 text-white text-sm font-medium shadow-2xl flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT LOGIC                           -->
+    <!-- ========================================== -->
+    <script>
+        // Default SCD characters database (24 characters)
+        const DEFAULT_CHARACTERS = [
+            {
+                id: 'baku-madarame',
+                name: 'Baku Madarame',
+                image: 'images/baku.jpg',
+                verse: 'Usogui',
+                qualification: 'Realistic',
+                categories: ['Strategy', 'Planning', 'Deception', 'Foresight', 'Manipulation', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'kiruma-souichi',
+                name: 'Kiruma Souichi (Hal)',
+                image: 'images/hal.jpg',
+                verse: 'Usogui',
+                qualification: 'Semi-Realistic',
+                categories: ['FSIQ', 'Reasoning', 'Thinking', 'Adaptability', 'Strategy', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'ayanokoji-kiyotaka',
+                name: 'Ayanokoji Kiyotaka',
+                image: 'images/ayanokoji.jpg',
+                verse: 'Classroom of the Elite',
+                qualification: 'Realistic',
+                categories: ['FSIQ', 'Adaptability', 'Strategy', 'Deception', 'EI', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'johan-liebert',
+                name: 'Johan Liebert',
+                image: 'images/yohan.jpg',
+                verse: 'Monster',
+                qualification: 'Realistic',
+                categories: ['Manipulation', 'EI', 'SI', 'Deception', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'light-yagami',
+                name: 'Light Yagami',
+                image: 'images/light.jpg',
+                verse: 'Death Note',
+                qualification: 'Realistic',
+                categories: ['Planning', 'Deception', 'Manipulation', 'FSIQ', 'SI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'l-lawliet',
+                name: 'L Lawliet',
+                image: 'images/l.jpg',
+                verse: 'Death Note',
+                qualification: 'Realistic',
+                categories: ['Reasoning', 'Thinking', 'FSIQ', 'Strategy', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'lelouch-vi-britannia',
+                name: 'Lelouch vi Britannia',
+                image: 'images/lelouch.jpg',
+                verse: 'Code Geass',
+                qualification: 'Semi-Realistic',
+                categories: ['Strategy', 'Planning', 'SI', 'Deception', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'friend-tomodachi',
+                name: 'Friend (Tomodachi)',
+                image: 'images/friend.jpg',
+                verse: '20th Century Boys',
+                qualification: 'Semi-Realistic',
+                categories: ['Planning', 'Manipulation', 'SI', 'Deception', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'yuuichi-katagiri',
+                name: 'Yuuichi Katagiri',
+                image: 'images/yuuichi.jpg',
+                verse: 'Tomodachi Game',
+                qualification: 'Realistic',
+                categories: ['Manipulation', 'Deception', 'EI', 'Strategy', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'sosuke-aizen',
+                name: 'Sōsuke Aizen',
+                image: 'images/aizen.jpg',
+                verse: 'Bleach',
+                qualification: 'Unrealistic',
+                categories: ['Planning', 'Manipulation', 'Deception', 'Foresight', 'SI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'medaka-kurokami',
+                name: 'Medaka Kurokami',
+                image: 'images/medaka.jpg',
+                verse: 'Medaka Box',
+                qualification: 'Unrealistic',
+                categories: ['FSIQ', 'Adaptability', 'Thinking', 'Reasoning', 'SI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'ranpo-edogawa',
+                name: 'Ranpo Edogawa',
+                image: 'images/ranpo.jpg',
+                verse: 'Bungo Stray Dogs',
+                qualification: 'Unrealistic',
+                categories: ['Reasoning', 'Observation', 'Thinking', 'Foresight', 'FSIQ'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'dazai-osamu',
+                name: 'Dazai Osamu',
+                image: 'images/dazai.jpg',
+                verse: 'Bungo Stray Dogs',
+                qualification: 'Unrealistic',
+                categories: ['Planning', 'Foresight', 'Manipulation', 'Strategy', 'Deception'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'fyodor-dostoevsky',
+                name: 'Fyodor Dostoevsky',
+                image: 'images/fyodor.jpg',
+                verse: 'Bungo Stray Dogs',
+                qualification: 'Unrealistic',
+                categories: ['Planning', 'Manipulation', 'Deception', 'Foresight', 'SI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'sora-ngnl',
+                name: 'Sora',
+                image: 'images/sora.jpg',
+                verse: 'No Game No Life',
+                qualification: 'Unrealistic',
+                categories: ['Strategy', 'Deception', 'Manipulation', 'EI', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'shiro-ngnl',
+                name: 'Shiro',
+                image: 'images/shiro.jpg',
+                verse: 'No Game No Life',
+                qualification: 'Unrealistic',
+                categories: ['FSIQ', 'Reasoning', 'Thinking', 'Foresight', 'Strategy'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'junko-enoshima',
+                name: 'Junko Enoshima',
+                image: 'images/junko.jpg',
+                verse: 'Danganronpa',
+                qualification: 'Unrealistic',
+                categories: ['Foresight', 'Manipulation', 'Planning', 'Deception', 'SI', 'EI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'kyoko-kirigiri',
+                name: 'Kyoko Kirigiri',
+                image: 'images/kirigiri.jpg',
+                verse: 'Danganronpa',
+                qualification: 'Semi-Realistic',
+                categories: ['Reasoning', 'Thinking', 'Observation', 'EI', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'nagito-komaeda',
+                name: 'Nagito Komaeda',
+                image: 'images/nagito.jpg',
+                verse: 'Danganronpa',
+                qualification: 'Semi-Realistic',
+                categories: ['Planning', 'Strategy', 'Deception', 'Foresight', 'AC'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'kokichi-oma',
+                name: 'Kokichi Oma',
+                image: 'images/kokichi.jpg',
+                verse: 'Danganronpa',
+                qualification: 'Semi-Realistic',
+                categories: ['Deception', 'Manipulation', 'Strategy', 'Planning', 'EI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'izuru-kamukura',
+                name: 'Izuru Kamukura',
+                image: 'images/izuru.jpg',
+                verse: 'Danganronpa',
+                qualification: 'Unrealistic',
+                categories: ['FSIQ', 'Adaptability', 'Foresight', 'Thinking', 'Reasoning'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'kurisu-makise',
+                name: 'Kurisu Makise',
+                image: 'images/kurisu.jpg',
+                verse: 'Steins;Gate',
+                qualification: 'Realistic',
+                categories: ['FSIQ', 'Thinking', 'Reasoning', 'Adaptability', 'EI'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'okabe-rintarou',
+                name: 'Okabe Rintarou',
+                image: 'images/okabe.jpg',
+                verse: 'Steins;Gate',
+                qualification: 'Realistic',
+                categories: ['AC', 'Strategy', 'Deception', 'Adaptability', 'Foresight'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'siesta',
+                name: 'Siesta',
+                image: 'images/siesta.jpg',
+                verse: 'The Detective Is Already Dead',
+                qualification: 'Unrealistic',
+                categories: ['Reasoning', 'Foresight', 'Observation', 'Strategy', 'Thinking'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'senku-ishigami',
+                name: 'Senku Ishigami',
+                image: 'images/senku.jpg',
+                verse: 'Dr. Stone',
+                qualification: 'Semi-Realistic',
+                categories: ['FSIQ', 'Thinking', 'Reasoning', 'Strategy', 'Planning', 'Adaptability'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'kisuke-urahara',
+                name: 'Kisuke Urahara',
+                image: 'images/urahara.jpg',
+                verse: 'Bleach',
+                qualification: 'Unrealistic',
+                categories: ['Planning', 'Strategy', 'Foresight', 'FSIQ', 'Deception', 'Adaptability'],
+                feats: ['bientôt disponible']
+            },
+            {
+                id: 'bulma',
+                name: 'Bulma',
+                image: 'images/bulma.jpg',
+                verse: 'Dragon Ball',
+                qualification: 'Unrealistic',
+                categories: ['FSIQ', 'Thinking', 'Reasoning', 'Adaptability', 'Strategy'],
+                feats: ['bientôt disponible']
+            }
+        ];
+
+        const QUAL_META = {
+            'Realistic': {
+                badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                dot: 'bg-emerald-400',
+                box: 'bg-emerald-500/5 border-emerald-500/20 text-emerald-100',
+                desc: 'Realistic : Ses feats suivent une logique humaine compréhensible et sont théoriquement réalisables par un esprit exceptionnel.'
+            },
+            'Semi-Realistic': {
+                badge: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                dot: 'bg-amber-400',
+                box: 'bg-amber-500/5 border-amber-500/20 text-amber-100',
+                desc: 'Semi-Realistic : Sa logique globale reste cohérente, mais certains feats repoussent légèrement les limites cognitives humaines.'
+            },
+            'Unrealistic': {
+                badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+                dot: 'bg-purple-400',
+                box: 'bg-purple-500/5 border-purple-500/20 text-purple-100',
+                desc: 'Unrealistic : Son intelligence dépasse largement la logique humaine réaliste (prédictions extrêmes, capacités surhumaines ou récits exagérés).'
+            }
+        };
+
+        // App State
+        let currentFilter = 'all';
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCharacters();
+
+            // Close modal on Escape key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeModal('character-modal');
+                }
+            });
+        });
+
+        function getAllCharacters() {
+            return DEFAULT_CHARACTERS;
+        }
+
+        // Tab Switching
+        function switchTab(tab) {
+            const charTab = document.getElementById('tab-characters');
+            const guideTab = document.getElementById('tab-guide');
+            const btnChar = document.getElementById('tab-btn-characters');
+            const btnGuide = document.getElementById('tab-btn-guide');
+
+            if (tab === 'characters') {
+                charTab.classList.remove('hidden');
+                guideTab.classList.add('hidden');
+                btnChar.className = 'px-3.5 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-zinc-800 text-white shadow-sm';
+                btnGuide.className = 'px-3.5 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-zinc-400 hover:text-zinc-200';
+            } else {
+                charTab.classList.add('hidden');
+                guideTab.classList.remove('hidden');
+                btnGuide.className = 'px-3.5 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 bg-zinc-800 text-white shadow-sm';
+                btnChar.className = 'px-3.5 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-zinc-400 hover:text-zinc-200';
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Filter Handling
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const f = btn.getAttribute('data-filter');
+                if (f === filter) {
+                    if (f === 'all') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border bg-zinc-100 text-obsidian border-zinc-100';
+                    } else if (f === 'Realistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+                    } else if (f === 'Semi-Realistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border bg-amber-500/20 text-amber-300 border-amber-500/50';
+                    } else if (f === 'Unrealistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border bg-purple-500/20 text-purple-300 border-purple-500/50';
+                    }
+                } else {
+                    if (f === 'all') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border border-borderSubtle bg-zinc-900/60 text-zinc-300 hover:bg-zinc-800';
+                    } else if (f === 'Realistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border border-borderSubtle bg-zinc-900/60 text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-500/30';
+                    } else if (f === 'Semi-Realistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border border-borderSubtle bg-zinc-900/60 text-amber-400 hover:bg-amber-500/10 hover:border-amber-500/30';
+                    } else if (f === 'Unrealistic') {
+                        btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-all border border-borderSubtle bg-zinc-900/60 text-purple-400 hover:bg-purple-500/10 hover:border-purple-500/30';
+                    }
+                }
+            });
+            renderCharacters();
+        }
+
+        // Render Character Grid
+        function renderCharacters() {
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+            const grid = document.getElementById('characters-grid');
+            const emptyState = document.getElementById('empty-state');
+            const countEl = document.getElementById('results-count');
+
+            const filtered = getAllCharacters().filter(char => {
+                const matchesQuery =
+                    char.name.toLowerCase().includes(query) ||
+                    char.verse.toLowerCase().includes(query) ||
+                    char.categories.some(cat => cat.toLowerCase().includes(query));
+                return matchesQuery;
+            });
+
+            countEl.textContent = `${filtered.length} personnage${filtered.length > 1 ? 's' : ''} affiché${filtered.length > 1 ? 's' : ''}`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(char => {
+                const fallbackImg = `https://placehold.co/600x360/18181b/a1a1aa?text=${encodeURIComponent(char.name)}`;
+                const imgSrc = char.image && char.image.trim() !== '' ? char.image.trim() : fallbackImg;
+
+                return `
+                    <article onclick="openCharacterModal('${char.id}')" class="group cursor-pointer glass border border-borderSubtle hover:border-zinc-600 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/40">
+                        <div class="w-full h-44 bg-zinc-900 overflow-hidden relative">
+                            <img
+                                src="${escapeHtml(imgSrc)}"
+                                alt="${escapeHtml(char.name)}"
+                                onerror="this.onerror=null;this.src='${fallbackImg}';"
+                                class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                                loading="lazy"
+                            />
+                        </div>
+                        <div class="p-4 text-center">
+                            <h3 class="text-lg font-bold text-white group-hover:text-zinc-100 transition-colors">${escapeHtml(char.name)}</h3>
+                            <p class="text-xs text-zinc-400 mt-1">${escapeHtml(char.verse)}</p>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // Open Character Detail Modal
+        function openCharacterModal(id) {
+            const char = getAllCharacters().find(c => c.id === id);
+            if (!char) return;
+
+            const meta = QUAL_META[char.qualification] || QUAL_META['Realistic'];
+            const fallbackImg = `https://placehold.co/600x800/18181b/a1a1aa?text=${encodeURIComponent(char.name)}`;
+            const imgSrc = char.image && char.image.trim() !== '' ? char.image.trim() : fallbackImg;
+
+            const modalImg = document.getElementById('modal-image');
+            modalImg.src = imgSrc;
+            modalImg.alt = char.name;
+            modalImg.onerror = () => { modalImg.onerror = null; modalImg.src = fallbackImg; };
+
+            document.getElementById('modal-name').textContent = char.name;
+            document.getElementById('modal-verse').textContent = char.verse;
+
+            const qualBox = document.getElementById('modal-qual-box');
+            qualBox.className = `p-4 rounded-xl border text-sm leading-relaxed ${meta.box}`;
+            qualBox.textContent = meta.desc;
+
+            document.getElementById('modal-categories').innerHTML = char.categories.map(cat =>
+                `<span class="px-3 py-1.5 rounded-lg bg-zinc-800/90 border border-zinc-700 text-xs font-semibold text-zinc-200">${escapeHtml(cat)}</span>`
+            ).join('');
+
+            document.getElementById('modal-feats').innerHTML = char.feats.map(feat =>
+                `<li class="flex items-start gap-2.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-zinc-500 mt-2 shrink-0"></span>
+                    <span class="leading-relaxed">${escapeHtml(feat)}</span>
+                </li>`
+            ).join('');
+
+            const modal = document.getElementById('character-modal');
+            modal.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                modal.classList.add('is-open');
+            });
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+            modal.classList.remove('is-open');
+            setTimeout(() => {
+                if (!modal.classList.contains('is-open')) {
+                    modal.classList.add('hidden');
+                }
+            }, 250);
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function handleModalBackdropClick(event, modalId) {
+            if (event.target.id === modalId) {
+                closeModal(modalId);
+            }
+        }
+
+        // Toast Helper
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Escape HTML helper to prevent XSS
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
